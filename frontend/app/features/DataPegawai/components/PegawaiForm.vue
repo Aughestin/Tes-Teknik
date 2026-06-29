@@ -62,6 +62,19 @@
               <input :value="usia" type="number" class="form-control" readonly />
             </div>
 
+            <!-- Jenis Kelamin -->
+            <div class="col-md-6">
+              <div class="form-label">Jenis Kelamin <span class="text-danger">*</span></div>
+              <label class="form-check form-check-inline">
+                <input v-model="form.jenis_kelamin" class="form-check-input" type="radio" value="L" />
+                <span class="form-check-label">Laki-laki</span>
+              </label>
+              <label class="form-check form-check-inline">
+                <input v-model="form.jenis_kelamin" class="form-check-input" type="radio" value="P" />
+                <span class="form-check-label">Perempuan</span>
+              </label>
+            </div>
+
             <!-- Pendidikan Dinamis -->
             <div class="col-12">
               <div class="card">
@@ -239,6 +252,7 @@ const form = reactive({
   nomor_hp: '',
   tempat_lahir: '',
   tanggal_lahir: '',
+  jenis_kelamin: 'L',
   alamat_lengkap: '',
   id_kecamatan: '',
   kabupaten: '',

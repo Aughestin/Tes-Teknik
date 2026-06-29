@@ -3,41 +3,50 @@ definePageMeta({ title: "Dashboard" });
 useSeoMeta({ title: "Dashboard" });
 
 const { get } = useApi();
-const { user } = useAuth();
 
-// ===== DATA STATISTIK DARI API =====
+// Ambil data user dari storage
+const userData = computed(() => {
+  if (!process.client) return {};
+  const raw = sessionStorage.getItem('auth_user') || localStorage.getItem('auth_user');
+  if (!raw) return {};
+  return JSON.parse(raw);
+});
+
+const idRole = computed(() => userData.value?.id_role || null);
+const namaRole = computed(() => {
+  const roles = { 1: 'Superadmin', 2: 'Manager HRD', 3: 'Admin HRD' };
+  return roles[idRole.value] || '';
+});
+
+// Data untuk Manager HRD
 const totalPegawai = ref(0);
 const totalKontrak = ref(0);
-const totalTetap = ref(0);
-const totalMagang = ref(0);
+const totalTetap   = ref(0);
+const totalMagang  = ref(0);
 const statusSeries = ref([0, 0, 0]);
 const genderSeries = ref([0, 0]);
 const pegawaiTerbaru = ref([]);
 const loading = ref(true);
 
 onMounted(async () => {
-  const { token, initAuth } = useAuth()
-  initAuth()
-  if (!token.value) {
-    loading.value = false
-    return
+  // Hanya load data kalau Manager HRD
+  if (idRole.value !== 2) {
+    loading.value = false;
+    return;
   }
+
   const result = await get('/pegawai', { limit: 5, sortBy: 'tanggal_masuk', sortOrder: 'desc' });
   if (result?.ok && result.data.success) {
-    const data = result.data.data;
-    pegawaiTerbaru.value = data;
-
-    // Hitung statistik dari semua pegawai
+    pegawaiTerbaru.value = result.data.data;
     const all = await get('/pegawai', { limit: 9999 });
     if (all?.ok) {
       const semua = all.data.data;
       totalPegawai.value = all.data.pagination.total;
       totalKontrak.value = semua.filter(p => p.status_kontrak === 'PKWT').length;
-      totalTetap.value = semua.filter(p => p.status_kontrak === 'PKWTT').length;
-      totalMagang.value = semua.filter(p => p.status_kontrak === 'Magang').length;
+      totalTetap.value   = semua.filter(p => p.status_kontrak === 'PKWTT').length;
+      totalMagang.value  = semua.filter(p => p.status_kontrak === 'Magang').length;
       statusSeries.value = [totalKontrak.value, totalTetap.value, totalMagang.value];
-
-      const lakiLaki = semua.filter(p => p.jenis_kelamin === 'L').length;
+      const lakiLaki  = semua.filter(p => p.jenis_kelamin === 'L').length;
       const perempuan = semua.filter(p => p.jenis_kelamin === 'P').length;
       genderSeries.value = [lakiLaki, perempuan];
     }
@@ -61,7 +70,6 @@ const genderPegawaiOptions = {
   dataLabels: { enabled: true },
 };
 
-// Format tanggal ke bahasa Indonesia
 const formatTanggal = (tgl) => {
   if (!tgl) return '-';
   return new Date(tgl).toLocaleDateString('id-ID', {
@@ -71,8 +79,26 @@ const formatTanggal = (tgl) => {
 </script>
 
 <template>
-  <div class="row g-3">
-    <!-- Card Greeting -->
+  <!-- Superadmin & Admin HRD: hanya tampil selamat datang -->
+  <div v-if="idRole === 1 || idRole === 3" class="row">
+    <div class="col-12">
+      <div class="card bg-dark">
+        <div class="card-body text-center py-5">
+          <img src="@/assets/images/greeting-img.svg" alt="" style="height:200px" class="mb-4" />
+          <h2 class="text-white mb-2">
+            Selamat Datang, {{ userData.nama }}
+          </h2>
+          <h4 class="text-warning mb-0">{{ namaRole }}</h4>
+          <p class="text-white-50 mt-3 fst-italic">
+            "Fokuskan tujuan yang ingin didapat, jangan biarkan faktor lain menghalangi tujuan Anda"
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manager HRD: dashboard lengkap -->
+  <div v-else-if="idRole === 2" class="row g-3">
     <div class="col-md-3">
       <div class="card bg-dark h-100">
         <div class="card-body">
@@ -80,10 +106,7 @@ const formatTanggal = (tgl) => {
             <img src="@/assets/images/greeting-img.svg" alt="" class="img-fluid mb-4" />
           </div>
           <h3 class="card-title text-white">
-            <ClientOnly>
-              Halo, selamat datang {{ user?.nama || '' }} di Aplikasi Kepegawaian
-              <template #fallback>Halo, selamat datang di Aplikasi Kepegawaian</template>
-            </ClientOnly>
+            Halo, selamat datang {{ userData.nama }} di Aplikasi Kepegawaian
           </h3>
           <p class="text-white fw-lighter fst-italic">
             "Fokuskan tujuan yang ingin didapat, jangan biarkan faktor lain menghalangi tujuan Anda"
@@ -94,7 +117,6 @@ const formatTanggal = (tgl) => {
 
     <div class="col-md-9">
       <div class="row g-3">
-        <!-- Card Total Statistik -->
         <div class="col-12">
           <div class="card">
             <div class="card-body">
@@ -132,7 +154,7 @@ const formatTanggal = (tgl) => {
                   <div class="row align-items-center">
                     <div class="col-auto">
                       <div class="d-flex rounded-circle" style="width:56px;height:56px;background:rgba(43,180,142,1)">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="m-auto text-white" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="m-auto text-white" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                       </div>
                     </div>
                     <div class="col">
@@ -159,7 +181,6 @@ const formatTanggal = (tgl) => {
           </div>
         </div>
 
-        <!-- Chart Status Kontrak -->
         <div class="col-md-6">
           <div class="card">
             <div class="card-body">
@@ -171,7 +192,6 @@ const formatTanggal = (tgl) => {
           </div>
         </div>
 
-        <!-- Chart Gender -->
         <div class="col-md-6">
           <div class="card">
             <div class="card-body">
@@ -185,7 +205,6 @@ const formatTanggal = (tgl) => {
       </div>
     </div>
 
-    <!-- Tabel Pegawai Terbaru -->
     <div class="col-12">
       <div class="card">
         <div class="card-header">
@@ -198,7 +217,7 @@ const formatTanggal = (tgl) => {
           <table v-else class="table table-vcenter table-striped card-table">
             <thead>
               <tr>
-                <th class="w-1">No</th>
+                <th>No</th>
                 <th>NIP</th>
                 <th>Nama Lengkap</th>
                 <th>Tanggal Masuk</th>
@@ -211,7 +230,7 @@ const formatTanggal = (tgl) => {
                 <td colspan="6" class="text-center text-muted py-4">Belum ada data pegawai</td>
               </tr>
               <tr v-for="(item, index) in pegawaiTerbaru" :key="item.id">
-                <td class="text-center">{{ index + 1 }}</td>
+                <td>{{ index + 1 }}</td>
                 <td>{{ item.nip }}</td>
                 <td>
                   <div class="d-flex align-items-center gap-2">
@@ -230,9 +249,7 @@ const formatTanggal = (tgl) => {
                   }">{{ item.status_kontrak }}</span>
                 </td>
                 <td>
-                  <NuxtLink :to="`/pegawai/${item.id}`" class="btn btn-primary btn-sm">
-                    Detail Pegawai
-                  </NuxtLink>
+                  <NuxtLink :to="`/pegawai/${item.id}`" class="btn btn-primary btn-sm">Detail</NuxtLink>
                 </td>
               </tr>
             </tbody>

@@ -9,7 +9,7 @@ export const allMenuItems = [
     title: "Data Pegawai",
     icon: "IconUserFilled",
     to: "/pegawai",
-    roles: [1, 2, 3],
+    roles: [2, 3],
   },
   {
     title: "Tunjangan",
